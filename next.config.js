@@ -1,9 +1,5 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
+module.exports = {
   images: { unoptimized: true },
+  outputFileTracingIncludes: { '/api/health': ['./data/GlobalWeatherRepository.csv'], '/api/data-quality': ['./data/GlobalWeatherRepository.csv'] },
 };
-
-module.exports = nextConfig;
