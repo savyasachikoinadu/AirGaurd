@@ -10,16 +10,16 @@ interface AlertsPanelProps {
 
 export function AlertsPanel({ alerts }: AlertsPanelProps) {
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-center gap-2 mb-4">
-        <Bell className="w-4 h-4 text-primary" />
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in h-full flex flex-col">
+      <div className="flex items-center gap-2 mb-3.5">
+        <Bell className="w-4 h-4 text-sky-600" />
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Smart Alerts</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">{alerts.length} alert(s) generated from forecast state</p>
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">Smart Alerts</h3>
+          <p className="text-xs text-slate-500">{alerts.length} active alert{alerts.length === 1 ? '' : 's'}</p>
         </div>
       </div>
 
-      <div className="space-y-2 max-h-[350px] overflow-y-auto">
+      <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-0.5">
         {alerts.map((alert) => {
           const sevColor = getSeverityColor(alert.severity);
           const sevBg = getSeverityBg(alert.severity);
@@ -27,33 +27,33 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
           return (
             <div
               key={alert.id}
-              className="rounded-lg border p-3 flex items-start gap-2"
-              style={{ backgroundColor: sevBg, borderColor: `${sevColor}30` }}
+              className="rounded-xl border p-3.5 flex items-start gap-2.5 backdrop-blur-sm"
+              style={{ backgroundColor: sevBg, borderColor: `${sevColor}35` }}
             >
               <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: sevColor }} />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
+                <div className="flex items-center gap-2 mb-1">
                   <span className="text-xs font-bold" style={{ color: sevColor }}>
                     {alert.severity}
                   </span>
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase">
                     {alert.type}
                   </span>
-                  <span className="text-[10px] text-muted-foreground ml-auto">{formatTime(alert.timestamp)}</span>
+                  <span className="text-[11px] text-slate-500 ml-auto tabular-nums">{formatTime(alert.timestamp)}</span>
                 </div>
-                <p className="text-xs text-foreground mb-1">{alert.reason}</p>
-                <div className="text-[11px] text-muted-foreground">
-                  <span className="font-medium">Action: </span>{alert.recommendedAction}
+                <p className="text-[13px] text-slate-800 mb-1 leading-snug">{alert.reason}</p>
+                <div className="text-xs text-slate-600 leading-snug">
+                  <span className="font-semibold text-slate-700">Action: </span>{alert.recommendedAction}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-0.5">
-                  Location: {alert.location} | Horizon: +{alert.horizon}h
+                <div className="text-[11px] text-slate-500 mt-1">
+                  {alert.location} · +{alert.horizon}h
                 </div>
               </div>
             </div>
           );
         })}
         {alerts.length === 0 && (
-          <p className="text-sm text-muted-foreground">No alerts at this time.</p>
+          <p className="text-[13px] text-slate-500">No active alerts for this forecast window.</p>
         )}
       </div>
     </div>

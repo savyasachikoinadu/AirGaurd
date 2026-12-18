@@ -46,6 +46,10 @@ export function Recommendations({
   const [activeTab, setActiveTab] = useState<TabKey>(
     userMode === 'student' ? 'STUDENTS' : userMode === 'respiratory' ? 'RESPIRATORY' : 'PUBLIC'
   );
+
+  useEffect(() => {
+    setActiveTab(userMode === 'student' ? 'STUDENTS' : userMode === 'respiratory' ? 'RESPIRATORY' : 'PUBLIC');
+  }, [userMode]);
   const [geminiIntel, setGeminiIntel] = useState<GeminiIntelligence | null>(null);
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [geminiUsed, setGeminiUsed] = useState(false);
@@ -125,17 +129,17 @@ export function Recommendations({
   };
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-center justify-between mb-4">
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in h-full flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Smart Recommendations</h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            {geminiUsed ? 'AI-enhanced by Gemini · ' : ''}Stakeholder-specific actions based on forecast state
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">Smart Recommendations</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {geminiUsed ? 'AI-enhanced by Gemini · ' : ''}Actionable guidance by group
           </p>
         </div>
         <div className="flex items-center gap-1.5">
           {geminiUsed && (
-            <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: '#2563eb15', color: '#2563eb' }}>
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: '#2563eb15', color: '#2563eb' }}>
               <Sparkles className="w-3 h-3" />
               Gemini
             </span>
@@ -145,18 +149,18 @@ export function Recommendations({
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-4 border-b overflow-x-auto">
+      <div className="flex gap-1 mb-4 border-b border-slate-200/70 overflow-x-auto no-scrollbar">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-1.5 px-3 py-2 text-xs sm:text-[13px] font-semibold border-b-2 transition-colors whitespace-nowrap ${
               activeTab === tab.key
                 ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
-            <tab.icon className="w-4 h-4" />
+            <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             {tab.label}
           </button>
         ))}
@@ -164,55 +168,43 @@ export function Recommendations({
 
       {/* Gemini loading state */}
       {geminiLoading && (
-        <div className="flex items-center gap-2 mb-3 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 text-primary animate-spin" />
-          <span>Asking Gemini for contextual recommendations...</span>
+        <div className="flex items-center gap-2 mb-3 text-[13px] text-slate-600">
+          <Loader2 className="w-4 h-4 text-sky-600 animate-spin" />
+          <span>Generating contextual guidance...</span>
         </div>
       )}
 
       {/* Recommendations */}
       <div className="space-y-2.5">
         {activeRecs.map((rec, idx) => (
-          <div key={idx} className="rounded-lg border p-3">
+          <div key={idx} className="rounded-xl glass-subcard p-3.5">
             <div className="flex items-start justify-between gap-2 mb-1">
-              <span className="text-sm font-semibold">{rec.title}</span>
+              <span className="text-[13px] sm:text-sm font-semibold text-slate-800">{rec.title}</span>
               {rec.priority && (
                 <span
-                  className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded"
-                  style={{ backgroundColor: `${priorityColor(rec.priority)}20`, color: priorityColor(rec.priority) }}
+                  className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md"
+                  style={{ backgroundColor: `${priorityColor(rec.priority)}18`, color: priorityColor(rec.priority) }}
                 >
                   {rec.priority}
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">{rec.description}</p>
+            <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">{rec.description}</p>
             {rec.timing && (
-              <div className="mt-1.5 text-[10px] text-primary font-medium">
+              <div className="mt-1.5 text-xs text-sky-700 font-medium">
                 {rec.timing}
               </div>
             )}
             {rec.context && (
-              <div className="mt-1 text-[10px] text-muted-foreground">
+              <div className="mt-1 text-xs text-slate-500">
                 Context: {rec.context}
               </div>
             )}
           </div>
         ))}
         {activeRecs.length === 0 && !geminiLoading && (
-          <p className="text-sm text-muted-foreground">No recommendations available for this group.</p>
+          <p className="text-[13px] text-slate-500">No recommendations available for this group.</p>
         )}
-      </div>
-
-      {/* Source transparency */}
-      <div className="mt-4 pt-3 border-t flex flex-wrap gap-1.5 text-[9px] text-muted-foreground">
-        <span>Observed data: OpenAQ</span>
-        <span>·</span>
-        <span>Weather: Open-Meteo</span>
-        <span>·</span>
-        <span>AQI: CPCB methodology</span>
-        <span>·</span>
-        <span>Forecast: AirGuard engine</span>
-        {geminiUsed && <><span>·</span><span>AI interpretation: Gemini</span></>}
       </div>
     </div>
   );

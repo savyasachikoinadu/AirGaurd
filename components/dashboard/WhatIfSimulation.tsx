@@ -42,17 +42,17 @@ export function WhatIfSimulation({ forecast, onRunSimulation, result }: WhatIfSi
   const scenario = result?.scenario;
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <FlaskConical className="w-4 h-4 text-primary" />
-          <div>
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">What If We Take Action?</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Interactive scenario simulation</p>
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in h-full flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 text-sky-600" />
+            <div>
+              <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">What-If Simulation</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Test emission-reduction impact</p>
+            </div>
           </div>
+          {result && <SourceBadge source="AI_ESTIMATE" size="xs" />}
         </div>
-        {result && <SourceBadge source="AI_ESTIMATE" size="xs" />}
-      </div>
 
       {/* Controls */}
       <div className="grid md:grid-cols-3 gap-4 mb-4">
@@ -77,7 +77,7 @@ export function WhatIfSimulation({ forecast, onRunSimulation, result }: WhatIfSi
       </div>
 
       {/* Toggles */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
         <ToggleControl
           label="Temporary traffic restriction"
           checked={trafficRestriction}
@@ -112,19 +112,19 @@ export function WhatIfSimulation({ forecast, onRunSimulation, result }: WhatIfSi
           </div>
 
           {/* Comparison */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border p-3">
-              <div className="text-[10px] font-bold text-muted-foreground uppercase mb-2">Baseline</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl glass-subcard p-3">
+              <div className="text-[11px] font-bold text-slate-500 uppercase mb-2">Baseline</div>
               <ComparisonData forecast={baseline} />
             </div>
-            <div className="rounded-lg border p-3" style={{ backgroundColor: '#16a34a08' }}>
-              <div className="text-[10px] font-bold text-green-700 uppercase mb-2">Intervention Scenario</div>
+            <div className="rounded-xl border border-emerald-500/25 p-3" style={{ backgroundColor: '#16a34a0c' }}>
+              <div className="text-[11px] font-bold text-emerald-700 uppercase mb-2">Intervention Scenario</div>
               <ComparisonData forecast={scenario} />
             </div>
           </div>
 
           {/* Improvement summary */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <MetricCard
               label="AQI Improvement"
               value={`${result.improvementAqi > 0 ? '+' : ''}${result.improvementAqi}`}

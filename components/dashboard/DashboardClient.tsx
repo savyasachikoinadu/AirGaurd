@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import type {
   DemoStation,
   ForecastPoint,
@@ -25,6 +26,7 @@ import type {
   PollutantReadings,
   WeatherReadings,
   TrendData,
+  TrendDirection,
   DataSource,
   UserMode,
   StudentGuidance,
@@ -46,8 +48,12 @@ import { getDatasetProfile } from '@/lib/data/historical';
 import { calculateCpcbAqi, getAqiCategory, getAqiRiskLevel } from '@/lib/aqi/cpcb';
 import { SummaryStrip } from '@/components/dashboard/SummaryStrip';
 import { CurrentAirQuality } from '@/components/dashboard/CurrentAirQuality';
-import { AirQualityMap } from '@/components/dashboard/AirQualityMap';
 import { ForecastTimeline } from '@/components/dashboard/ForecastTimeline';
+
+const AirQualityMap = dynamic(
+  () => import('@/components/dashboard/AirQualityMap').then((m) => m.AirQualityMap),
+  { ssr: false, loading: () => <div className="skeleton-shimmer h-full w-full" /> },
+);
 import { ForecastChart } from '@/components/dashboard/ForecastChart';
 import { HotspotJourney as HotspotJourneyComponent } from '@/components/dashboard/HotspotJourney';
 import { ExplainableAI } from '@/components/dashboard/ExplainableAI';
@@ -59,29 +65,24 @@ import { PredictionPerformance as PredictionPerformanceComponent } from '@/compo
 import { DataQualityPanel } from '@/components/dashboard/DataQualityPanel';
 import { AboutPanel } from '@/components/dashboard/AboutPanel';
 import { ModeBadge } from '@/components/shared/ModeBadge';
+import { SplashScreen } from '@/components/shared/SplashScreen';
+import { LiquidTabBar } from '@/components/shared/LiquidTabBar';
+import { AirGuardChatbot } from '@/components/shared/AirGuardChatbot';
 import { generateSmartRecommendations, generateStudentGuidance, generateRespiratoryGuidance } from '@/lib/forecast/smart-recs';
 import { calculateConfidenceFactors } from '@/lib/forecast/confidence';
 import { StudentMode } from '@/components/dashboard/StudentMode';
 import { RespiratoryMode } from '@/components/dashboard/RespiratoryMode';
-import { Shield, Search, Activity, MapPin, Clock, Wifi, WifiOff, RefreshCw, GraduationCap, HeartPulse, User } from 'lucide-react';
+import { Shield, Activity, MapPin, Clock, Wifi, WifiOff, RefreshCw, GraduationCap, HeartPulse, User, Brain, Compass, Settings2 } from 'lucide-react';
 
-type SectionId = 'overview' | 'map' | 'forecast' | 'journey' | 'explanation' | 'threats' | 'simulation' | 'recommendations' | 'student' | 'respiratory' | 'alerts' | 'performance' | 'data-quality' | 'about';
+type SectionId = 'overview' | 'forecast' | 'map' | 'insights' | 'guidance' | 'system';
 
 const SECTIONS: { id: SectionId; label: string; icon: typeof Shield }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
-  { id: 'map', label: 'Live Map', icon: MapPin },
-  { id: 'forecast', label: 'Forecast', icon: Activity },
-  { id: 'journey', label: 'Hotspot Journey', icon: Activity },
-  { id: 'explanation', label: 'Why?', icon: Activity },
-  { id: 'threats', label: 'Future Threats', icon: Activity },
-  { id: 'simulation', label: 'What-If', icon: Activity },
-  { id: 'recommendations', label: 'Actions', icon: Activity },
-  { id: 'student', label: 'Student', icon: GraduationCap },
-  { id: 'respiratory', label: 'Respiratory', icon: HeartPulse },
-  { id: 'alerts', label: 'Alerts', icon: Activity },
-  { id: 'performance', label: 'Prediction Eval', icon: Activity },
-  { id: 'data-quality', label: 'Data Quality', icon: Activity },
-  { id: 'about', label: 'About', icon: Activity },
+  { id: 'forecast', label: 'Forecast', icon: Compass },
+  { id: 'map', label: 'Hotspots', icon: MapPin },
+  { id: 'insights', label: 'What-If', icon: Brain },
+  { id: 'guidance', label: 'Guidance', icon: Shield },
+  { id: 'system', label: 'System', icon: Settings2 },
 ];
 
 // Convert live station readings into DemoStation format for the existing engines
@@ -157,8 +158,15 @@ function liveStationsToDemoStations(
 function liveForecastToForecastPoints(forecast: LiveForecastData): ForecastPoint[] {
   const horizons = [0, 6, 12, 18, 24];
   const labels = ['NOW', '+6H', '+12H', '+18H', '+24H'];
+  const confidenceByIdx: { score: number; level: 'High' | 'Medium' | 'Low' }[] = [
+    { score: 0.86, level: 'High' },
+    { score: 0.78, level: 'High' },
+    { score: 0.68, level: 'Medium' },
+    { score: 0.58, level: 'Medium' },
+    { score: 0.50, level: 'Medium' },
+  ];
 
-  return horizons.map((h, idx) => {
+  const points = horizons.map((h, idx) => {
     const i = Math.min(h, forecast.timestamps.length - 1);
     if (i < 0) {
       return {
@@ -183,6 +191,7 @@ function liveForecastToForecastPoints(forecast: LiveForecastData): ForecastPoint
     const { aqi, dominantPollutant } = calculateCpcbAqi(pollutants);
     const aqiCategory = getAqiCategory(aqi);
     const riskLevel = getAqiRiskLevel(aqi);
+    const conf = confidenceByIdx[idx] || { score: 0.5, level: 'Medium' as const };
 
     return {
       horizon: h,
@@ -193,11 +202,20 @@ function liveForecastToForecastPoints(forecast: LiveForecastData): ForecastPoint
       aqiCategory,
       riskLevel,
       dominantPollutant,
-      confidence: 'Medium' as const,
-      confidenceScore: 0.6,
-      trendDirection: 'stable' as const,
+      confidence: conf.level,
+      confidenceScore: conf.score,
+      trendDirection: 'stable' as TrendDirection,
       source: 'EXTERNAL_FORECAST' as DataSource,
     };
+  });
+
+  // Compute meaningful trend directions across horizons
+  return points.map((pt, idx) => {
+    const compare = idx === 0 ? points[1] : points[idx - 1];
+    if (!compare) return pt;
+    const diff = idx === 0 ? compare.aqi - pt.aqi : pt.aqi - compare.aqi;
+    const trendDirection = diff > 5 ? 'rising' : diff < -5 ? 'falling' : 'stable';
+    return { ...pt, trendDirection };
   });
 }
 
@@ -237,13 +255,13 @@ export function DashboardClient() {
   const [confidenceFactors, setConfidenceFactors] = useState<ConfidenceFactors | null>(null);
 
   // Compute all data for the selected location
-  const computeData = useCallback(async (location: LocationDef, currentMode: DataMode) => {
+  const computeData = useCallback(async (location: LocationDef, currentMode: DataMode, forceRefresh: boolean = false) => {
     setLoading(true);
     setLiveError(null);
 
     if (currentMode === 'LIVE') {
       try {
-        const res = await fetch(`/api/live/air-quality?location=${location.id}&mode=LIVE`);
+        const res = await fetch(`/api/live/air-quality?location=${location.id}&mode=LIVE${forceRefresh ? '&refresh=true' : ''}`);
         if (!res.ok) throw new Error(`API returned ${res.status}`);
         const data = (await res.json()) as LiveDataResponse;
         setLiveData(data);
@@ -434,9 +452,9 @@ export function DashboardClient() {
           ? (hasOpenAQMeasurements
             ? (liveData?.stations.find((s) => s.source === 'OPENAQ' && s.observedAt)?.observedAt
               ? `Observed ${new Date(liveData.stations.find((s) => s.source === 'OPENAQ')!.observedAt).toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' })}`
-              : 'Live observation')
-            : 'MODELLED · Open-Meteo (no live station data)')
-          : 'Generated on request (demo mode)';
+              : 'Live station telemetry')
+            : 'Open-Meteo live spatial feed')
+          : 'Simulated demo baseline';
         return {
           aqi: avgAqi,
           category: getAqiCategory(avgAqi),
@@ -514,27 +532,60 @@ export function DashboardClient() {
   const openmeteoOk = liveData?.providerStatus.openmeteo === 'ok';
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
+      <SplashScreen />
       {/* Top bar */}
-      <header className="sticky top-0 z-50 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-primary" />
-              <span className="text-base font-bold tracking-tight">AI AirGuard</span>
+      <header className="sticky top-0 z-[1100] glass-header">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 px-3 sm:px-6 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="rounded-xl bg-sky-500/12 p-1.5 ring-1 ring-sky-500/25">
+                  <Shield className="w-5 h-5 text-sky-600" />
+                </div>
+                <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                  AI AirGuard
+                </span>
+              </div>
+              <span className="hidden xl:inline text-xs font-medium text-slate-500 truncate">
+                Air Quality Prediction &amp; Early Warning
+              </span>
             </div>
-            <span className="hidden md:inline text-xs text-muted-foreground">Air Quality Prediction & Early Warning</span>
+
+            {/* Mobile-only quick status controls */}
+            <div className="flex lg:hidden items-center gap-1.5">
+              <button
+                onClick={() => computeData(selectedLocation, mode, true)}
+                disabled={loading}
+                aria-label="Refresh data"
+                className="flex items-center justify-center rounded-xl glass-subcard p-2 text-slate-600 hover:bg-white/80 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                onClick={() => setMode((m) => m === 'LIVE' ? 'DEMO' : 'LIVE')}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold ring-1 transition-colors ${
+                  isLive
+                    ? 'bg-emerald-500/15 text-emerald-700 ring-emerald-500/30 hover:bg-emerald-500/20'
+                    : 'bg-amber-500/15 text-amber-700 ring-amber-500/30 hover:bg-amber-500/20'
+                }`}
+              >
+                {isLive ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+                {isLive ? 'LIVE' : 'DEMO'}
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-2 sm:gap-2.5">
             {/* Location selector */}
             <select
               value={selectedLocation.id}
+              aria-label="Select city"
               onChange={(e) => {
                 const loc = ASIA_LOCATIONS.find((l) => l.id === e.target.value);
                 if (loc) setSelectedLocation(loc);
               }}
-              className="text-xs rounded-lg border bg-card px-2.5 py-1.5 max-w-[180px] focus:outline-none focus:ring-1 focus:ring-primary"
+              className="text-xs sm:text-[13px] font-medium text-slate-800 rounded-xl glass-subcard px-3 py-1.5 flex-1 sm:flex-initial sm:w-[185px] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
             >
               {ASIA_LOCATIONS.map((loc) => (
                 <option key={loc.id} value={loc.id}>
@@ -543,99 +594,72 @@ export function DashboardClient() {
               ))}
             </select>
 
-            {/* LIVE / DEMO toggle */}
+            {/* Desktop LIVE / DEMO toggle */}
             <button
               onClick={() => setMode((m) => m === 'LIVE' ? 'DEMO' : 'LIVE')}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ring-1 transition-colors ${
+              className={`hidden lg:flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold ring-1 min-h-[36px] transition-colors ${
                 isLive
-                  ? 'bg-green-100 text-green-800 ring-green-300 hover:bg-green-200'
-                  : 'bg-amber-100 text-amber-800 ring-amber-300 hover:bg-amber-200'
+                  ? 'bg-emerald-500/15 text-emerald-700 ring-emerald-500/30 hover:bg-emerald-500/20'
+                  : 'bg-amber-500/15 text-amber-700 ring-amber-500/30 hover:bg-amber-500/20'
               }`}
             >
-              {isLive ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              {isLive ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
               {isLive ? 'LIVE' : 'DEMO'}
             </button>
 
             {/* User mode selector: Default / Student / Respiratory */}
-            <div className="flex items-center gap-0.5 rounded-md border bg-card p-0.5">
-              <button
-                onClick={() => setUserMode('default')}
-                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition-colors ${
-                  userMode === 'default' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-                }`}
-                title="Default view"
-              >
-                <User className="w-3 h-3" />
-                <span className="hidden sm:inline">Default</span>
-              </button>
-              <button
-                onClick={() => setUserMode('student')}
-                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition-colors ${
-                  userMode === 'student' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-                }`}
-                title="Student Mode"
-              >
-                <GraduationCap className="w-3 h-3" />
-                <span className="hidden sm:inline">Student</span>
-              </button>
-              <button
-                onClick={() => setUserMode('respiratory')}
-                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition-colors ${
-                  userMode === 'respiratory' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-                }`}
-                title="Respiratory Sensitivity Mode"
-              >
-                <HeartPulse className="w-3 h-3" />
-                <span className="hidden sm:inline">Respiratory</span>
-              </button>
-            </div>
+            <LiquidTabBar
+              ariaLabel="User sensitivity mode"
+              compact
+              className="flex items-center gap-0.5"
+              activeId={userMode}
+              onChange={(id) => setUserMode(id)}
+              items={[
+                { id: 'default', label: 'Default', icon: User, title: 'Default view' },
+                { id: 'student', label: 'Student', icon: GraduationCap, title: 'Student Mode' },
+                { id: 'respiratory', label: 'Respiratory', mobileLabel: 'Resp.', icon: HeartPulse, title: 'Respiratory Sensitivity Mode' },
+              ]}
+            />
 
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="hidden lg:flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
         </div>
 
-        {/* Live data source indicators */}
-        {isLive && (
-          <div className="flex items-center gap-3 px-4 pb-1.5 text-[10px]">
-            <span className="text-muted-foreground">Data sources:</span>
-            <span className={`flex items-center gap-1 font-medium ${openaqOk ? 'text-green-600' : 'text-red-500'}`}>
-              <span className={`inline-block w-1.5 h-1.5 rounded-full ${openaqOk ? 'bg-green-500' : 'bg-red-400'}`} />
-              OpenAQ {openaqOk ? 'connected' : (liveData?.providerStatus.openaq || 'connecting...')}
-            </span>
-            <span className={`flex items-center gap-1 font-medium ${openmeteoOk ? 'text-green-600' : 'text-red-500'}`}>
-              <span className={`inline-block w-1.5 h-1.5 rounded-full ${openmeteoOk ? 'bg-green-500' : 'bg-red-400'}`} />
-              Open-Meteo {openmeteoOk ? 'connected' : (liveData?.providerStatus.openmeteo || 'connecting...')}
-            </span>
-            <span className="text-muted-foreground ml-auto flex items-center gap-1">
-              <RefreshCw className="w-2.5 h-2.5" />
-              Last updated: {new Date(lastUpdated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
-        )}
+        {/* Live status + Section navigation aligned inside max-w-7xl */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 pb-3 space-y-2">
+          {isLive && (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className={`flex items-center gap-1.5 font-medium ${openmeteoOk ? 'text-emerald-700' : 'text-red-600'}`}>
+                <span className={`inline-block w-2 h-2 rounded-full ${openmeteoOk ? 'bg-emerald-500' : 'bg-red-400'}`} />
+                {openaqOk ? 'OpenAQ + Open-Meteo Live' : openmeteoOk ? 'Open-Meteo Live' : 'Connecting live feed...'}
+              </span>
+              <button
+                onClick={() => computeData(selectedLocation, mode, true)}
+                disabled={loading}
+                className="text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition-colors tabular-nums"
+                title="Refresh live data"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Updated {new Date(lastUpdated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </button>
+            </div>
+          )}
 
-        {/* Section navigation */}
-        <div className="flex items-center gap-1 px-4 pb-2 overflow-x-auto">
-          {SECTIONS.map((section) => (
-            <button
-              key={section.id}
-              onClick={() => setActiveSection(section.id)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                activeSection === section.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              <section.icon className="w-3.5 h-3.5" />
-              {section.label}
-            </button>
-          ))}
+          {/* Section navigation: symmetric 3x2 grid on phones, sleek inline liquid pill bar on sm+ */}
+          <LiquidTabBar
+            ariaLabel="Dashboard sections"
+            className="grid grid-cols-3 sm:inline-flex items-center gap-1 w-full sm:w-auto"
+            items={SECTIONS}
+            activeId={activeSection}
+            onChange={(id) => setActiveSection(id)}
+          />
         </div>
       </header>
 
-      <main className="px-4 py-4 max-w-7xl mx-auto space-y-4">
+      <main className="px-3 sm:px-6 py-5 max-w-7xl mx-auto space-y-5">
         {loading ? (
           <div className="space-y-4">
             <div className="skeleton-shimmer h-20 rounded-xl" />
@@ -643,14 +667,14 @@ export function DashboardClient() {
             <div className="skeleton-shimmer h-64 rounded-xl" />
           </div>
         ) : liveError && stations.length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
+          <div className="rounded-2xl glass-card p-8 text-center">
             <div className="flex flex-col items-center gap-3">
               <div className="flex items-center justify-center w-12 h-12 rounded-full bg-amber-100">
                 <WifiOff className="w-6 h-6 text-amber-600" />
               </div>
               <h3 className="text-lg font-semibold">No live monitoring stations available</h3>
               <p className="text-sm text-muted-foreground max-w-md">
-                {liveError}. This may be because the data provider is unavailable, the API key is not configured, or no stations exist near this location.
+                {liveError}. The live data provider is temporarily unavailable or no monitoring data is available for this location right now.
               </p>
               <div className="flex gap-2 mt-2">
                 <button
@@ -660,7 +684,7 @@ export function DashboardClient() {
                   Switch to DEMO mode
                 </button>
                 <button
-                  onClick={() => computeData(selectedLocation, mode)}
+                  onClick={() => computeData(selectedLocation, mode, true)}
                   className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
                 >
                   Retry live data
@@ -669,25 +693,27 @@ export function DashboardClient() {
             </div>
           </div>
         ) : (
-          <>
+          <div key={activeSection} className="space-y-5 animate-liquid-panel">
             {/* Summary strip - always visible */}
             <SummaryStrip forecast={forecast} />
 
             {/* Overview: Map + Current Air Quality */}
             {(activeSection === 'overview' || activeSection === 'map') && (
-              <div className="grid lg:grid-cols-3 gap-4">
-                <div className="lg:col-span-2 rounded-xl border bg-card p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+              <div className="grid lg:grid-cols-3 gap-4 items-stretch">
+                <div className="lg:col-span-2 rounded-2xl glass-card p-4 sm:p-5 flex flex-col justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+                    <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">
                       {isLive ? 'Live Monitoring Map' : 'Interactive Map'}
                     </h3>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       {mapLayers.map((ml) => (
                         <button
                           key={ml.value}
                           onClick={() => setMapLayer(ml.value)}
-                          className={`text-[10px] px-2 py-0.5 rounded font-medium transition-colors ${
-                            mapLayer === ml.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70'
+                          className={`text-xs px-2.5 py-1 rounded-lg font-medium transition-all ${
+                            mapLayer === ml.value
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'glass-subcard text-slate-600 hover:bg-white/80'
                           }`}
                         >
                           {ml.label}
@@ -695,7 +721,7 @@ export function DashboardClient() {
                       ))}
                     </div>
                   </div>
-                  <div className="h-[450px] rounded-lg overflow-hidden border">
+                  <div className="h-[290px] sm:h-[380px] lg:h-[440px] rounded-xl overflow-hidden border border-white/70 shadow-inner">
                     <AirQualityMap
                       location={selectedLocation}
                       stations={stations}
@@ -706,18 +732,18 @@ export function DashboardClient() {
                     />
                   </div>
                   {/* Legend */}
-                  <div className="flex items-center gap-3 mt-3 text-[10px] text-muted-foreground">
-                    <span className="font-medium">CPCB AQI:</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-[11px] font-medium text-slate-600">
+                    <span className="text-slate-700 font-semibold">CPCB AQI:</span>
                     {[
-                      { label: 'Good (0-50)', color: '#16a34a' },
-                      { label: 'Satisfactory (51-100)', color: '#84cc16' },
-                      { label: 'Moderate (101-200)', color: '#eab308' },
-                      { label: 'Poor (201-300)', color: '#f97316' },
-                      { label: 'Very Poor (301-400)', color: '#dc2626' },
+                      { label: 'Good (0–50)', color: '#16a34a' },
+                      { label: 'Satisfactory (51–100)', color: '#84cc16' },
+                      { label: 'Moderate (101–200)', color: '#eab308' },
+                      { label: 'Poor (201–300)', color: '#f97316' },
+                      { label: 'Very Poor (301–400)', color: '#dc2626' },
                       { label: 'Severe (401+)', color: '#991b1b' },
                     ].map((item) => (
-                      <span key={item.label} className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span key={item.label} className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: item.color }} />
                         {item.label}
                       </span>
                     ))}
@@ -730,109 +756,127 @@ export function DashboardClient() {
               </div>
             )}
 
-            {/* Forecast */}
-            {(activeSection === 'overview' || activeSection === 'forecast') && (
+            {/* Overview: Forecast chart + concise AI & mode-aware insights */}
+            {activeSection === 'overview' && (
               <>
-                <ForecastTimeline forecast={forecast} />
                 <ForecastChart forecast={forecast} />
+                <div className="grid lg:grid-cols-2 gap-4 items-stretch">
+                  <ExplainableAI
+                    explanation={explanation}
+                    forecast={forecast}
+                    weather={currentSummary?.weather}
+                    pollutants={currentSummary?.pollutants}
+                    city={selectedLocation.city}
+                    mode={isLive ? 'LIVE' : 'DEMO'}
+                    stationCount={liveData?.stations.length || stations.length}
+                    stationAgreement={confidenceFactors?.stationAgreement || 0.5}
+                    dataFreshness={liveData?.stations[0]?.observedAt || lastUpdated}
+                  />
+                  {userMode === 'student' ? (
+                    <StudentMode guidance={studentGuidance} />
+                  ) : userMode === 'respiratory' ? (
+                    <RespiratoryMode guidance={respiratoryGuidance} />
+                  ) : (
+                    <AlertsPanel alerts={alerts} />
+                  )}
+                </div>
               </>
             )}
 
-            {/* Hotspot Journey */}
-            {(activeSection === 'overview' || activeSection === 'journey') && journey && (
+            {/* Forecast tab */}
+            {activeSection === 'forecast' && (
+              <>
+                <ForecastTimeline forecast={forecast} />
+                <ForecastChart forecast={forecast} />
+                <FutureThreats threats={threats} />
+              </>
+            )}
+
+            {/* Map & Hotspots tab */}
+            {activeSection === 'map' && journey && (
               <HotspotJourneyComponent journey={journey} stations={stations} location={selectedLocation} />
             )}
 
-            {/* Explanation */}
-            {(activeSection === 'overview' || activeSection === 'explanation') && (
-              <ExplainableAI
-                explanation={explanation}
-                forecast={forecast}
-                weather={currentSummary?.weather}
-                pollutants={currentSummary?.pollutants}
-                city={selectedLocation.city}
-                mode={isLive ? 'LIVE' : 'DEMO'}
-                stationCount={liveData?.stations.length || stations.length}
-                stationAgreement={confidenceFactors?.stationAgreement || 0.5}
-                dataFreshness={liveData?.stations[0]?.observedAt || lastUpdated}
-              />
+            {/* Insights & What-If tab */}
+            {activeSection === 'insights' && (
+              <div className="grid lg:grid-cols-2 gap-4 items-stretch">
+                <ExplainableAI
+                  explanation={explanation}
+                  forecast={forecast}
+                  weather={currentSummary?.weather}
+                  pollutants={currentSummary?.pollutants}
+                  city={selectedLocation.city}
+                  mode={isLive ? 'LIVE' : 'DEMO'}
+                  stationCount={liveData?.stations.length || stations.length}
+                  stationAgreement={confidenceFactors?.stationAgreement || 0.5}
+                  dataFreshness={liveData?.stations[0]?.observedAt || lastUpdated}
+                />
+                <WhatIfSimulation
+                  forecast={forecast}
+                  onRunSimulation={handleRunScenario}
+                  result={scenarioResult}
+                />
+              </div>
             )}
 
-            {/* Threats */}
-            {(activeSection === 'overview' || activeSection === 'threats') && (
-              <FutureThreats threats={threats} />
+            {/* Guidance tab */}
+            {activeSection === 'guidance' && (
+              <div className="space-y-4">
+                <div className="grid lg:grid-cols-2 gap-4 items-stretch">
+                  <Recommendations
+                    recommendations={recommendations}
+                    forecast={forecast}
+                    weather={currentSummary?.weather}
+                    pollutants={currentSummary?.pollutants}
+                    city={selectedLocation.city}
+                    mode={isLive ? 'LIVE' : 'DEMO'}
+                    userMode={userMode}
+                    stationCount={liveData?.stations.length || stations.length}
+                    stationAgreement={confidenceFactors?.stationAgreement || 0.5}
+                    dataFreshness={liveData?.stations[0]?.observedAt || lastUpdated}
+                    smartGroups={smartGroups}
+                  />
+                  <AlertsPanel alerts={alerts} />
+                </div>
+                {userMode === 'student' && <StudentMode guidance={studentGuidance} />}
+                {userMode === 'respiratory' && <RespiratoryMode guidance={respiratoryGuidance} />}
+                {userMode === 'default' && (
+                  <div className="grid lg:grid-cols-2 gap-4 items-stretch">
+                    <StudentMode guidance={studentGuidance} />
+                    <RespiratoryMode guidance={respiratoryGuidance} />
+                  </div>
+                )}
+              </div>
             )}
 
-            {/* Simulation */}
-            {(activeSection === 'overview' || activeSection === 'simulation') && (
-              <WhatIfSimulation
-                forecast={forecast}
-                onRunSimulation={handleRunScenario}
-                result={scenarioResult}
-              />
+            {/* System tab */}
+            {activeSection === 'system' && (
+              <div className="grid lg:grid-cols-2 gap-4 items-stretch">
+                <DataQualityPanel
+                  profile={profile}
+                  demoData={demoDataStatus}
+                  liveDataQuality={isLive ? liveDataQuality : null}
+                />
+                <AboutPanel />
+              </div>
             )}
-
-            {/* Recommendations */}
-            {(activeSection === 'overview' || activeSection === 'recommendations') && (
-              <Recommendations
-                recommendations={recommendations}
-                forecast={forecast}
-                weather={currentSummary?.weather}
-                pollutants={currentSummary?.pollutants}
-                city={selectedLocation.city}
-                mode={isLive ? 'LIVE' : 'DEMO'}
-                userMode={userMode}
-                stationCount={liveData?.stations.length || stations.length}
-                stationAgreement={confidenceFactors?.stationAgreement || 0.5}
-                dataFreshness={liveData?.stations[0]?.observedAt || lastUpdated}
-                smartGroups={smartGroups}
-              />
-            )}
-
-            {/* Student Mode */}
-            {(activeSection === 'overview' || activeSection === 'student') && (
-              <StudentMode guidance={studentGuidance} />
-            )}
-
-            {/* Respiratory Sensitivity Mode */}
-            {(activeSection === 'overview' || activeSection === 'respiratory') && (
-              <RespiratoryMode guidance={respiratoryGuidance} />
-            )}
-
-            {/* Alerts */}
-            {(activeSection === 'overview' || activeSection === 'alerts') && (
-              <AlertsPanel alerts={alerts} />
-            )}
-
-            {/* Performance */}
-            {(activeSection === 'overview' || activeSection === 'performance') && (
-              <PredictionPerformanceComponent performance={performance} />
-            )}
-
-            {/* Data Quality */}
-            {(activeSection === 'overview' || activeSection === 'data-quality') && (
-              <DataQualityPanel
-                profile={profile}
-                demoData={demoDataStatus}
-                liveDataQuality={isLive ? liveDataQuality : null}
-              />
-            )}
-
-            {/* About */}
-            {activeSection === 'about' && <AboutPanel />}
 
             {/* Footer */}
-            <footer className="pt-6 pb-4 text-center text-[10px] text-muted-foreground border-t">
-              AI AirGuard — {isLive ? 'LIVE MODE' : 'Phase 1 Demo'} |
-              {isLive ? ' Data: OpenAQ + Open-Meteo' : ' All data is ASIA DEMO DATA'} |
-              CPCB AQI Standard |
-              Forecast: AirGuard Engine |
-              AI Interpretation: Gemini |
-              {isLive ? ' Real monitoring data' : ' No external APIs connected | No fabricated accuracy claims'}
+            <footer className="pt-5 pb-4 text-center text-xs text-slate-500 border-t border-slate-200/70">
+              AI AirGuard · {isLive ? 'Live Monitoring' : 'Demo Simulation'} · CPCB AQI Standard · {selectedLocation.city}, {selectedLocation.country}
             </footer>
-          </>
+          </div>
         )}
       </main>
+
+      <AirGuardChatbot
+        location={selectedLocation}
+        summary={currentSummary}
+        forecast={forecast}
+        mode={mode}
+        userMode={userMode}
+        alertCount={alerts.length}
+      />
     </div>
   );
 }

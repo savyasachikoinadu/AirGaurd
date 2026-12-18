@@ -11,12 +11,12 @@ interface FutureThreatsProps {
 export function FutureThreats({ threats }: FutureThreatsProps) {
   if (!threats.length) {
     return (
-      <div className="rounded-xl border bg-card p-5">
+      <div className="rounded-2xl glass-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Future Threats</h3>
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">Future Threats</h3>
           <SourceBadge source="MODEL_FORECAST" size="xs" />
         </div>
-        <p className="text-sm text-muted-foreground">No significant threats detected in current forecast.</p>
+        <p className="text-[13px] text-slate-600">No significant threats detected in the current 24-hour forecast.</p>
       </div>
     );
   }
@@ -43,16 +43,16 @@ export function FutureThreats({ threats }: FutureThreatsProps) {
   };
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Future Threats</h3>
-          <p className="text-xs text-muted-foreground mt-1">Detected from forecast analysis</p>
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">Future Threats</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Detected from forecast progression</p>
         </div>
         <SourceBadge source="MODEL_FORECAST" size="xs" />
       </div>
 
-      <div className="space-y-2.5 max-h-[400px] overflow-y-auto">
+      <div className="space-y-2.5 max-h-[400px] overflow-y-auto pr-0.5">
         {threats.map((threat) => {
           const Icon = getThreatIcon(threat.type);
           const sevColor = getSeverityColor(threat.severity);
@@ -61,31 +61,31 @@ export function FutureThreats({ threats }: FutureThreatsProps) {
           return (
             <div
               key={threat.id}
-              className="rounded-lg border p-3"
-              style={{ backgroundColor: sevBg, borderColor: `${sevColor}30` }}
+              className="rounded-xl border p-3.5"
+              style={{ backgroundColor: sevBg, borderColor: `${sevColor}35` }}
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2.5">
                 <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: sevColor }} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-xs font-bold" style={{ color: sevColor }}>
                       {threat.severity}
                     </span>
-                    <span className="text-[10px] font-medium text-muted-foreground">
+                    <span className="text-[11px] font-semibold text-slate-600">
                       {threat.type.replace(/_/g, ' ').toUpperCase()}
                     </span>
                   </div>
-                  <div className="text-xs font-medium mb-1">{threat.location}</div>
-                  <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                  <div className="text-[13px] font-semibold text-slate-800 mb-1">{threat.location}</div>
+                  <div className="space-y-0.5 text-xs text-slate-600">
                     {threat.contributingFactors.map((f, i) => (
                       <div key={i}>• {f}</div>
                     ))}
                   </div>
-                  <div className="text-[11px] mt-1.5 pt-1.5 border-t" style={{ borderColor: `${sevColor}20` }}>
-                    <span className="font-medium" style={{ color: sevColor }}>Response: </span>
-                    <span className="text-muted-foreground">{threat.recommendedResponse}</span>
+                  <div className="text-xs mt-2 pt-2 border-t" style={{ borderColor: `${sevColor}20` }}>
+                    <span className="font-semibold" style={{ color: sevColor }}>Response: </span>
+                    <span className="text-slate-700">{threat.recommendedResponse}</span>
                   </div>
-                  <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-slate-500">
                     <span>Horizon: +{threat.horizon}h</span>
                     <span>Confidence: {threat.confidence}</span>
                   </div>

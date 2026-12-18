@@ -12,7 +12,7 @@ import type {
   TrendDirection,
 } from '../types';
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 function getApiKey(): string | null {
@@ -183,6 +183,50 @@ export async function fetchGeminiIntelligence(data: GeminiPromptData): Promise<G
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
     console.error(`[Gemini] fetch failed: ${msg}`);
+    return null;
+  }
+}
+
+export async function fetchGeminiChatReply(params: {
+  message: string;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  systemPrompt: string;
+}): Promise<string | null> {
+  const apiKey = getApiKey();
+  if (!apiKey) return null;
+
+  const contents = [
+    ...params.history.slice(-6).map((h) => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.text }],
+    })),
+    { role: 'user', parts: [{ text: params.message }] },
+  ];
+
+  try {
+    const response = await fetch(GEMINI_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: params.systemPrompt }] },
+        contents,
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 400,
+          topP: 0.85,
+        },
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!response.ok) return null;
+    const body = await response.json();
+    const text = body?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return typeof text === 'string' && text.trim() ? text.trim() : null;
+  } catch {
     return null;
   }
 }

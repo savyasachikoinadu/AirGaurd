@@ -11,9 +11,8 @@ import type {
   DataQualityLive,
   FreshnessLabel,
 } from '../types';
-import { fetchOpenAQStations } from './openaq';
-import { fetchOpenMeteoWeather, fetchOpenMeteoForecast, fetchOpenMeteoCurrentAir } from './openmeteo';
-import { isOpenAQConfigured } from './openaq';
+import { fetchOpenAQStations, isOpenAQConfigured } from './openaq';
+import { fetchOpenMeteoWeather, fetchOpenMeteoForecast, fetchOpenMeteoCurrentAir, fetchOpenMeteoStationGrid } from './openmeteo';
 
 // Freshness thresholds (in minutes)
 const FRESH_LIVE_MIN = 60;
@@ -34,19 +33,26 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 const CACHE_TTL = 120_000; // 2 minutes
 
-export async function getLiveData(location: LocationDef, mode: DataMode = 'LIVE'): Promise<LiveDataBundle> {
+export async function getLiveData(
+  location: LocationDef,
+  mode: DataMode = 'LIVE',
+  forceRefresh: boolean = false,
+): Promise<LiveDataBundle> {
   if (mode === 'DEMO') {
     return getDemoBundle(location);
   }
 
   const cacheKey = `live:${location.id}`;
   const cached = cache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < CACHE_TTL) {
+  if (!forceRefresh && cached && Date.now() - cached.ts < CACHE_TTL) {
     return cached.data;
   }
 
   const bundle = await fetchLiveData(location);
-  cache.set(cacheKey, { data: bundle, ts: Date.now() });
+  // Only cache when we actually retrieved stations or weather/forecast data
+  if (bundle.stations.length > 0 || bundle.weather || bundle.forecast) {
+    cache.set(cacheKey, { data: bundle, ts: Date.now() });
+  }
   return bundle;
 }
 
@@ -61,8 +67,8 @@ async function fetchLiveData(location: LocationDef): Promise<LiveDataBundle> {
     fetchOpenMeteoForecast(center, 24),
   ]);
 
-  // Collect errors
-  if (openaqResult.error) errors.push(`OpenAQ: ${openaqResult.error}`);
+  // Collect errors (never expose credential/key details to client responses)
+  if (openaqResult.error && openaqResult.status !== 'no_key') errors.push(`OpenAQ: ${openaqResult.error}`);
   if (weatherResult.error) errors.push(`Open-Meteo Weather: ${weatherResult.error}`);
   if (forecastResult.error) errors.push(`Open-Meteo Forecast: ${forecastResult.error}`);
 
@@ -76,14 +82,20 @@ async function fetchLiveData(location: LocationDef): Promise<LiveDataBundle> {
       s.co !== undefined || s.o3 !== undefined
   );
 
-  // If OpenAQ returned no stations at all, fall back to Open-Meteo modelled current air
-  // This provides a city-level modelled reading so the dashboard isn't empty
-  if (stations.length === 0) {
-    const modelledAir = await fetchOpenMeteoCurrentAir(center);
-    if (modelledAir.reading) {
-      stations = [modelledAir.reading];
+  // If OpenAQ returned no stations with measurements, fall back to Open-Meteo multi-zone modelled air
+  // This provides rich spatial readings across the city so maps, hotspots, and forecasts work cleanly
+  if (openaqStationsWithMeasurements.length === 0) {
+    const gridAir = await fetchOpenMeteoStationGrid(location);
+    if (gridAir.readings.length > 0) {
+      stations = stations.length > 0 ? [...stations, ...gridAir.readings] : gridAir.readings;
+    } else {
+      const modelledAir = await fetchOpenMeteoCurrentAir(center);
+      if (modelledAir.reading) {
+        stations = stations.length > 0 ? [...stations, modelledAir.reading] : [modelledAir.reading];
+      }
+      if (modelledAir.error) errors.push(`Open-Meteo Current Air: ${modelledAir.error}`);
     }
-    if (modelledAir.error) errors.push(`Open-Meteo Current Air: ${modelledAir.error}`);
+    if (gridAir.error && stations.length === 0) errors.push(`Open-Meteo Grid: ${gridAir.error}`);
   }
 
   // 3. Determine provider statuses
@@ -93,9 +105,10 @@ async function fetchLiveData(location: LocationDef): Promise<LiveDataBundle> {
     openaqResult.status === 'ok' ? 'no_stations' :
     openaqResult.status;
 
+  const hasOpenMeteoAir = stations.some((s) => s.source === 'OPEN_METEO');
   const providerStatus: LiveDataBundle['providerStatus'] = {
     openaq: openaqStatus,
-    openmeteo: (weatherResult.status === 'ok' || forecastResult.status === 'ok') ? 'ok' :
+    openmeteo: (weatherResult.status === 'ok' || forecastResult.status === 'ok' || hasOpenMeteoAir) ? 'ok' :
       (weatherResult.status === 'unreachable' && forecastResult.status === 'unreachable') ? 'unreachable' : 'error',
   };
 

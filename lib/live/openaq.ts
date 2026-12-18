@@ -138,7 +138,7 @@ export async function fetchOpenAQStations(
 ): Promise<OpenAQStationResult> {
   const apiKey = getApiKey();
   if (!apiKey) {
-    return { stations: [], status: 'no_key', error: 'OPENAQ_API_KEY not configured' };
+    return { stations: [], status: 'no_key' };
   }
 
   const coords = `${center.lat},${center.lng}`;

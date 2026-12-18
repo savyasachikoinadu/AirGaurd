@@ -18,7 +18,7 @@ export function PredictionPerformance({ performance }: PredictionPerformanceProp
   }
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
+    <div className="rounded-xl border bg-card p-4 sm:p-5 animate-fade-in">
       <div className="flex items-center gap-2 mb-4">
         <BarChart3 className="w-4 h-4 text-primary" />
         <div>
@@ -36,7 +36,7 @@ export function PredictionPerformance({ performance }: PredictionPerformanceProp
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
         <MetricBox icon={Target} label="MAE" value={performance.mae.toString()} sublabel="Mean Abs Error" />
         <MetricBox icon={TrendingUp} label="RMSE" value={performance.rmse.toString()} sublabel="Root Mean Sq Error" />
         <MetricBox icon={BarChart3} label="Dir. Accuracy" value={`${performance.directionalAccuracy}%`} sublabel="Directional" />
@@ -54,7 +54,7 @@ export function PredictionPerformance({ performance }: PredictionPerformanceProp
                 <XCircle className="w-3.5 h-3.5 text-red-500" />
               )}
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <div className="text-[10px] text-muted-foreground">Predicted AQI</div>
                 <div className="font-semibold">{pair.predictedAqi}</div>

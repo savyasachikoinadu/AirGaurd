@@ -44,18 +44,19 @@ export async function POST(req: NextRequest) {
       return errorRes('Forecast data is required', 400);
     }
 
-    // If Gemini is not configured, return fallback deterministic intelligence
-    if (!isGeminiConfigured()) {
-      return jsonRes({
-        intelligence: generateFallbackIntelligence(forecast, city),
-        geminiUsed: false,
-        source: 'DETERMINISTIC_FALLBACK',
-      });
-    }
-
     // Identify forecast drivers from real data
     const drivers = identifyForecastDrivers(forecast, weather, pollutants);
     const driverStrings = driversToStrings(drivers);
+
+    // If Gemini is not configured, return rich data-driven deterministic intelligence
+    if (!isGeminiConfigured()) {
+      return jsonRes({
+        intelligence: generateFallbackIntelligence(forecast, city, weather, pollutants, driverStrings),
+        geminiUsed: false,
+        source: 'DETERMINISTIC_FALLBACK',
+        drivers: driverStrings,
+      });
+    }
 
     // Calculate confidence factors
     const demoStations = liveStations?.map((ls, i) => ({
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
 
     if (!intelligence) {
       return jsonRes({
-        intelligence: generateFallbackIntelligence(forecast, city),
+        intelligence: generateFallbackIntelligence(forecast, city, weather, pollutants, driverStrings),
         geminiUsed: false,
         source: 'DETERMINISTIC_FALLBACK',
         confidence: confidenceToPercent(confidence.overall),
@@ -134,54 +135,87 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function generateFallbackIntelligence(forecast: ForecastPoint[], city: string): GeminiIntelligence {
+function generateFallbackIntelligence(
+  forecast: ForecastPoint[],
+  city: string,
+  weather?: WeatherReadings,
+  pollutants?: PollutantReadings,
+  drivers: string[] = [],
+): GeminiIntelligence {
   const current = forecast[0];
   const next6h = forecast[1];
+  const next24h = forecast[forecast.length - 1];
   const currentAqi = current?.aqi || 0;
   const nextAqi = next6h?.aqi || currentAqi;
+  const endAqi = next24h?.aqi || nextAqi;
   const change = nextAqi - currentAqi;
-  const dominant = current?.dominantPollutant || 'pm25';
+  const dominant = (current?.dominantPollutant || 'pm25').toUpperCase();
 
-  let summary = `AQI in ${city} is ${currentAqi} (${current?.aqiCategory || 'Unknown'}).`;
+  let summary = `AQI in ${city} is currently ${currentAqi} (${current?.aqiCategory || 'Unknown'}), led by ${dominant}.`;
   if (change > 10) {
-    summary += ` Conditions are expected to rise to ${nextAqi} within 6 hours, driven by ${dominant.toUpperCase()} trends.`;
+    summary += ` Model indicates AQI may rise toward ${nextAqi} over the next 6 hours${weather && weather.windSpeedKph < 8 ? ' amid light winds' : ''}.`;
   } else if (change < -10) {
-    summary += ` Conditions are expected to improve to ${nextAqi} within 6 hours.`;
+    summary += ` Model indicates conditions should improve toward ${nextAqi} over the next 6 hours${weather && weather.windSpeedKph >= 10 ? ' aided by dispersion winds' : ''}.`;
   } else {
-    summary += ` Conditions are expected to remain stable in the near term.`;
+    summary += ` Near-term levels are expected to remain relatively steady (around ${nextAqi} at +6h and ${endAqi} at +24h).`;
   }
+
+  const why: string[] = [];
+  if (drivers.length > 0) {
+    why.push(...drivers.slice(0, 3));
+  }
+  if (weather) {
+    if (weather.windSpeedKph < 7) {
+      why.push(`Low wind speed (${weather.windSpeedKph} km/h) limits horizontal pollutant dispersion`);
+    } else if (weather.windSpeedKph >= 12) {
+      why.push(`Moderate wind speed (${weather.windSpeedKph} km/h) supports faster pollutant dispersion`);
+    }
+    if (weather.precipitationMm > 0.5) {
+      why.push(`Rainfall (${weather.precipitationMm} mm) contributes to wet deposition of particulates`);
+    }
+    if (weather.humidity >= 75) {
+      why.push(`High humidity (${weather.humidity}%) favors secondary aerosol retention`);
+    }
+  }
+  if (pollutants && why.length < 3) {
+    why.push(`Primary driver ${dominant}: PM2.5 ${pollutants.pm25} µg/m³, PM10 ${pollutants.pm10} µg/m³, O₃ ${pollutants.o3} µg/m³`);
+  }
+  if (why.length === 0) {
+    why.push(`Current baseline AQI is ${currentAqi} with ${dominant} as the dominant pollutant`);
+  }
+
+  const peakAqi = Math.max(...forecast.map((f) => f.aqi));
+  const lowestPoint = forecast.reduce((best, f) => (f.aqi < best.aqi ? f : best), forecast[0]);
 
   return {
     summary,
-    why: change > 10
-      ? [`${dominant.toUpperCase()} trend is increasing`, `Current AQI of ${currentAqi} provides a high baseline`]
-      : change < -10
-        ? [`${dominant.toUpperCase()} trend is decreasing`, `Conditions are improving`]
-        : [`Trend is stable`, `No dominant change factor identified`],
-    keyRisks: currentAqi > 200
-      ? ['High AQI poses health risks for sensitive groups', 'Prolonged exposure may cause respiratory irritation']
-      : currentAqi > 100
-        ? ['Moderate AQI may affect sensitive individuals', 'Monitor for changing conditions']
-        : ['Current risk is low', 'Monitor forecast for changes'],
-    generalRecommendations: currentAqi > 200
-      ? ['Avoid prolonged outdoor activity', 'Keep windows closed']
-      : ['Normal activities are generally appropriate', 'Monitor forecast for changes'],
-    studentRecommendations: currentAqi > 200
-      ? ['Prefer indoor activities', 'Follow institutional safety guidance']
-      : currentAqi > 100
-        ? ['Consider scheduling outdoor sports for lower-AQI periods', 'Pace yourself during outdoor activities']
-        : ['Normal outdoor activities are generally fine'],
-    respiratoryRecommendations: currentAqi > 200
-      ? ['Avoid outdoor exposure — follow your asthma action plan', 'Keep prescribed medication available as directed']
-      : currentAqi > 100
-        ? ['Reduce prolonged outdoor activity during peaks', 'Keep your asthma action plan available']
-        : ['Monitor conditions during extended outdoor activity', 'Keep your clinician\'s advice in mind'],
-    governmentRecommendations: currentAqi > 200
-      ? ['Issue public health advisory', 'Prioritize hotspot inspection']
-      : ['Continue monitoring conditions'],
-    industryRecommendations: currentAqi > 200
-      ? ['Reduce avoidable emissions during severe episodes', 'Verify emission control systems are operational']
-      : ['Maintain emission controls', 'Monitor conditions for potential adjustments'],
+    why: why.slice(0, 4),
+    keyRisks: peakAqi > 200
+      ? [`Forecast peaks near AQI ${peakAqi}, posing breathing discomfort risks for sensitive and general groups`, `Prolonged outdoor exertion may increase ${dominant} exposure`]
+      : peakAqi > 100
+        ? [`Moderate AQI (up to ${peakAqi}) may cause mild discomfort for sensitive groups`, `Peak ${dominant} exposure expected around ${forecast.find((f) => f.aqi === peakAqi)?.label || 'midday'}`]
+        : ['Current and near-term air quality risk remains low across monitored horizons', 'Continue routine tracking for sudden evening or traffic spikes'],
+    generalRecommendations: peakAqi > 200
+      ? ['Limit prolonged outdoor exertion and prefer well-ventilated indoor spaces', `Plan essential outdoor travel around ${lowestPoint?.label || 'lower-AQI hours'} (est. AQI ${lowestPoint?.aqi ?? currentAqi})`]
+      : peakAqi > 100
+        ? [`Schedule strenuous outdoor workouts near ${lowestPoint?.label || 'lower-AQI windows'} (est. AQI ${lowestPoint?.aqi ?? currentAqi})`, 'Sensitive individuals should pace outdoor activity during peak hours']
+        : ['Air quality is favorable for normal outdoor activities', 'Check hourly updates before late-evening commutes'],
+    studentRecommendations: peakAqi > 200
+      ? ['Move campus sports and PE sessions indoors', 'Use a well-fitted mask along high-traffic commute corridors']
+      : peakAqi > 100
+        ? [`Best outdoor sports window is around ${lowestPoint?.label || 'NOW'} (est. AQI ${lowestPoint?.aqi ?? currentAqi})`, 'Avoid waiting near idling school buses or major intersections']
+        : ['Normal outdoor campus activities and sports are appropriate', 'Prefer shaded or green campus routes during commutes'],
+    respiratoryRecommendations: peakAqi > 200
+      ? ['Avoid prolonged outdoor exposure and follow your personal asthma action plan', 'Keep indoor air clean with closed windows during peak traffic windows']
+      : peakAqi > 100
+        ? [`Reduce prolonged exertion during higher-AQI hours; lowest forecast is ${lowestPoint?.label || 'NOW'} (AQI ${lowestPoint?.aqi ?? currentAqi})`, 'Keep prescribed rescue medication accessible when commuting']
+        : ['Outdoor exposure risk is currently low; pace extended exercise as usual', 'Keep your clinician’s routine guidance in mind during seasonal shifts'],
+    governmentRecommendations: peakAqi > 200
+      ? ['Issue targeted public health advisory and step up dust/traffic corridor enforcement', 'Inspect high-emission hotspots identified in the spatial forecast']
+      : ['Maintain continuous urban station monitoring and traffic flow advisories'],
+    industryRecommendations: peakAqi > 200
+      ? ['Verify particulate and NOx/SO2 scrubbing controls are operating at peak efficiency', 'Defer non-essential dust-generating operations during stagnant wind hours']
+      : ['Maintain standard emission control compliance and routine stack checks'],
     source: 'GEMINI',
     generatedAt: new Date().toISOString(),
   };

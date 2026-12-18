@@ -52,6 +52,7 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<L.Marker[]>([]);
+  const stationHighlightLayerRef = useRef<L.LayerGroup | null>(null);
   const gridLayerRef = useRef<L.LayerGroup | null>(null);
   const wheelHandlerRef = useRef<((e: WheelEvent) => void) | null>(null);
 
@@ -72,7 +73,15 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
     }).addTo(map);
 
     gridLayerRef.current = L.layerGroup().addTo(map);
+    stationHighlightLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          map.invalidateSize();
+        })
+      : null;
+    resizeObserver?.observe(containerRef.current);
 
     // ─── Ctrl + scroll to zoom ───
     // Without CTRL: normal page scrolling continues, map does not zoom.
@@ -93,9 +102,12 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
     mapContainer.addEventListener('wheel', wheelHandler, { passive: false });
 
     return () => {
+      resizeObserver?.disconnect();
       mapContainer.removeEventListener('wheel', wheelHandler);
       map.remove();
       mapRef.current = null;
+      stationHighlightLayerRef.current = null;
+      gridLayerRef.current = null;
       wheelHandlerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,9 +149,10 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
   useEffect(() => {
     if (!mapRef.current) return;
 
-    // Clear old markers
+    // Clear old markers and highlight circles
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
+    stationHighlightLayerRef.current?.clearLayers();
 
     stations.forEach((station) => {
       const value = getLayerValue(station, layer);
@@ -160,13 +173,15 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
         .addTo(mapRef.current!);
 
       // Add a subtle highlight circle behind each station marker for visibility
-      L.circle([station.location.lat, station.location.lng], {
-        radius: 300,
-        color: aqiColor,
-        fillColor: aqiColor,
-        fillOpacity: 0.25,
-        weight: 0,
-      }).addTo(mapRef.current!);
+      if (stationHighlightLayerRef.current) {
+        L.circle([station.location.lat, station.location.lng], {
+          radius: 300,
+          color: aqiColor,
+          fillColor: aqiColor,
+          fillOpacity: 0.25,
+          weight: 0,
+        }).addTo(stationHighlightLayerRef.current);
+      }
 
       const popupContent = `
         <div style="min-width:200px;">
@@ -195,10 +210,10 @@ export function AirQualityMap({ location, stations, gridCells, layer, onStationC
   }, [stations, layer, onStationClick, liveMode]);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative z-0 isolate h-full w-full">
       <div ref={containerRef} className={className || 'h-full w-full'} />
-      {/* Ctrl + scroll hint */}
-      <div className="absolute bottom-2 right-2 z-[1000] rounded-md bg-white/90 px-2 py-1 text-[10px] text-gray-600 shadow-sm pointer-events-none">
+      {/* Ctrl + scroll hint (desktop) */}
+      <div className="hidden sm:block absolute bottom-7 right-2 z-[1000] rounded-md bg-white/90 px-2 py-1 text-[10px] text-gray-600 shadow-sm pointer-events-none">
         Use Ctrl + scroll to zoom
       </div>
     </div>

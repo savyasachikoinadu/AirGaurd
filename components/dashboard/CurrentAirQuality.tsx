@@ -45,57 +45,61 @@ export function CurrentAirQuality({ summary, forecast }: CurrentAirQualityProps)
   ];
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Current Air Quality</h3>
-          <p className="text-xs text-muted-foreground mt-1">{summary.freshness}</p>
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in h-full flex flex-col justify-between">
+      <div>
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+          <div>
+            <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">Current Air Quality</h3>
+            <p className="text-xs text-slate-500 mt-0.5">{summary.freshness}</p>
+          </div>
+          <SourceBadge source={summary.source} size="xs" />
         </div>
-        <SourceBadge source={summary.source} size="xs" />
-      </div>
 
-      <div className="flex items-center gap-6 mb-5">
-        <div className="relative flex-shrink-0">
-          <div
-            className="flex items-center justify-center rounded-2xl"
-            style={{ backgroundColor: `${aqiColor}20`, width: 88, height: 88 }}
-          >
-            <span className="text-3xl font-bold" style={{ color: aqiColor }}>{summary.aqi}</span>
+        <div className="flex items-center gap-4 mb-5">
+          <div className="relative flex-shrink-0">
+            <div
+              className="flex items-center justify-center rounded-2xl w-20 h-20 sm:w-[88px] sm:h-[88px] ring-1 ring-inset ring-white/70 shadow-sm"
+              style={{ backgroundColor: `${aqiColor}18` }}
+            >
+              <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums" style={{ color: aqiColor }}>{summary.aqi}</span>
+            </div>
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="font-display text-lg font-bold tracking-tight" style={{ color: aqiColor }}>{category}</span>
+              {trendArrow === 'rising' && <TrendingUp className="w-4 h-4 text-orange-500 flex-shrink-0" />}
+              {trendArrow === 'falling' && <TrendingDown className="w-4 h-4 text-green-500 flex-shrink-0" />}
+              {trendArrow === 'stable' && <Minus className="w-4 h-4 text-slate-400 flex-shrink-0" />}
+            </div>
+            <p className="text-xs sm:text-[13px] text-slate-600 leading-snug">{getHealthMessage(category)}</p>
           </div>
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-lg font-semibold" style={{ color: aqiColor }}>{category}</span>
-            {trendArrow === 'rising' && <TrendingUp className="w-4 h-4 text-orange-500" />}
-            {trendArrow === 'falling' && <TrendingDown className="w-4 h-4 text-green-500" />}
-            {trendArrow === 'stable' && <Minus className="w-4 h-4 text-muted-foreground" />}
-          </div>
-          <p className="text-xs text-muted-foreground">{getHealthMessage(category)}</p>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
+          {pollutants.map((p) => (
+            <div key={p.key} className="rounded-xl glass-subcard px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500 uppercase">{p.label}</div>
+              <div className="text-sm font-bold text-slate-800 mt-0.5 tabular-nums">
+                {p.value} <span className="text-[11px] text-slate-500 font-normal">{p.unit}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-4">
+          {weatherItems.map((w) => (
+            <div key={w.label} className="flex items-center gap-1.5 text-xs min-w-0">
+              <w.icon className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+              <span className="text-slate-500 truncate">{w.label}:</span>
+              <span className="font-semibold text-slate-800 whitespace-nowrap tabular-nums">{w.value}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {pollutants.map((p) => (
-          <div key={p.key} className="rounded-lg border bg-muted/30 px-2.5 py-2">
-            <div className="text-[10px] font-medium text-muted-foreground uppercase">{p.label}</div>
-            <div className="text-sm font-semibold mt-0.5">{p.value} <span className="text-[10px] text-muted-foreground font-normal">{p.unit}</span></div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        {weatherItems.map((w) => (
-          <div key={w.label} className="flex items-center gap-1.5 text-xs">
-            <w.icon className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-            <span className="text-muted-foreground">{w.label}:</span>
-            <span className="font-medium">{w.value}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-2 border-t">
-        <span>Dominant: {summary.dominantPollutant.toUpperCase()}</span>
-        <span>Last updated: {new Date(summary.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+      <div className="flex items-center justify-between text-xs text-slate-500 pt-3 border-t border-slate-200/70">
+        <span>Dominant: <strong className="text-slate-700">{summary.dominantPollutant.toUpperCase()}</strong></span>
+        <span className="tabular-nums">Updated {new Date(summary.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     </div>
   );

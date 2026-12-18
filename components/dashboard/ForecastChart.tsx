@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { ForecastPoint } from '@/lib/types';
 import { SourceBadge } from '@/components/shared/SourceBadge';
+import { LiquidTabBar } from '@/components/shared/LiquidTabBar';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
 } from 'recharts';
@@ -39,38 +40,36 @@ export function ForecastChart({ forecast }: ForecastChartProps) {
   ] : [];
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-center justify-between mb-4">
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Forecast Chart</h3>
-          <p className="text-xs text-muted-foreground mt-1">Interactive time-series prediction</p>
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">24-Hour Forecast Trend</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Interactive hourly progression</p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border overflow-hidden">
-            {(Object.keys(metricConfig) as Metric[]).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMetric(m)}
-                className={`px-3 py-1 text-xs font-medium transition-colors ${
-                  metric === m ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'
-                }`}
-              >
-                {metricConfig[m].label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <LiquidTabBar
+            ariaLabel="Forecast metric"
+            compact
+            className="flex items-center gap-0.5"
+            activeId={metric}
+            onChange={(id) => setMetric(id)}
+            items={(Object.keys(metricConfig) as Metric[]).map((m) => ({
+              id: m,
+              label: metricConfig[m].label,
+            }))}
+          />
           <SourceBadge source="MODEL_FORECAST" size="xs" />
         </div>
       </div>
 
-      <div className="h-64 w-full">
+      <div className="h-56 sm:h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 5, right: 10, left: -15, bottom: 5 }}>
+          <LineChart data={data} margin={{ top: 10, right: 14, left: -12, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
             <XAxis dataKey="label" tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} />
             <Tooltip
-              contentStyle={{ borderRadius: '0.5rem', border: '1px solid #e0e0e0', fontSize: '12px' }}
+              contentStyle={{ borderRadius: '0.75rem', border: '1px solid #e2e8f0', fontSize: '12px' }}
               formatter={(value: number) => [`${value} ${config.unit}`, config.label]}
             />
             {aqiLines.map((line) => (
@@ -79,7 +78,7 @@ export function ForecastChart({ forecast }: ForecastChartProps) {
                 y={line.y}
                 stroke={line.color}
                 strokeDasharray="5 5"
-                label={{ value: line.label, fontSize: 9, fill: line.color, position: 'right' }}
+                label={{ value: line.label, fontSize: 10, fill: line.color, position: 'insideTopRight' }}
               />
             ))}
             <Line

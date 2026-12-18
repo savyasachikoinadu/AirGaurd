@@ -13,16 +13,16 @@ export function ForecastTimeline({ forecast }: ForecastTimelineProps) {
   if (!forecast.length) return null;
 
   return (
-    <div className="rounded-xl border bg-card p-5 animate-fade-in">
-      <div className="flex items-center justify-between mb-4">
+    <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">AI Forecast Timeline</h3>
-          <p className="text-xs text-muted-foreground mt-1">Hybrid Baseline Forecast — 24-hour prediction</p>
+          <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">AI Forecast Timeline</h3>
+          <p className="text-xs text-slate-500 mt-0.5">24-hour outlook across horizons</p>
         </div>
         <SourceBadge source="MODEL_FORECAST" size="xs" />
       </div>
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
         {forecast.map((fp, idx) => {
           const color = getAqiColor(fp.aqi);
           const category = getAqiCategory(fp.aqi);
@@ -31,35 +31,30 @@ export function ForecastTimeline({ forecast }: ForecastTimelineProps) {
           return (
             <div
               key={fp.horizon}
-              className={`rounded-lg border p-3 text-center transition-all ${isNow ? 'ring-2 ring-primary/30' : ''}`}
-              style={{ backgroundColor: `${color}10`, borderColor: `${color}30` }}
+              className={`rounded-xl border p-3.5 text-center transition-all backdrop-blur-sm ${isNow ? 'ring-2 ring-sky-500/35' : ''} ${idx === forecast.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}
+              style={{ backgroundColor: `${color}12`, borderColor: `${color}35` }}
             >
-              <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">{fp.label}</div>
-              <div className="text-2xl font-bold mb-1" style={{ color }}>{fp.aqi}</div>
-              <div className="text-[10px] font-medium mb-2" style={{ color }}>{category}</div>
-              <div className="space-y-0.5 text-[10px] text-muted-foreground">
+              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">{fp.label}</div>
+              <div className="font-display text-2xl sm:text-[26px] font-bold mb-1 tabular-nums" style={{ color }}>{fp.aqi}</div>
+              <div className="text-xs font-semibold mb-2" style={{ color }}>{category}</div>
+              <div className="space-y-0.5 text-xs text-slate-600 tabular-nums">
                 <div>PM2.5: {fp.pollutants.pm25}</div>
                 <div>PM10: {fp.pollutants.pm10}</div>
               </div>
               <div className="flex items-center justify-center gap-1 mt-2">
-                {fp.trendDirection === 'rising' && <TrendingUp className="w-3 h-3 text-orange-500" />}
-                {fp.trendDirection === 'falling' && <TrendingDown className="w-3 h-3 text-green-500" />}
-                {fp.trendDirection === 'stable' && <Minus className="w-3 h-3 text-muted-foreground" />}
-                <span className="text-[9px] font-medium" style={{ color: getConfidenceColor(fp.confidence) }}>
+                {fp.trendDirection === 'rising' && <TrendingUp className="w-3.5 h-3.5 text-orange-500" />}
+                {fp.trendDirection === 'falling' && <TrendingDown className="w-3.5 h-3.5 text-green-500" />}
+                {fp.trendDirection === 'stable' && <Minus className="w-3.5 h-3.5 text-slate-400" />}
+                <span className="text-[11px] font-semibold" style={{ color: getConfidenceColor(fp.confidence) }}>
                   {fp.confidence}
                 </span>
               </div>
-              <div className="text-[9px] text-muted-foreground mt-1">
-                Dominant: {getPollutantLabel(fp.dominantPollutant)}
+              <div className="text-[11px] text-slate-500 mt-1">
+                {getPollutantLabel(fp.dominantPollutant)}
               </div>
             </div>
           );
         })}
-      </div>
-
-      <div className="flex items-center justify-between mt-4 pt-3 border-t text-[10px] text-muted-foreground">
-        <span>Model uncertainty: heuristic confidence based on data coverage, trend stability, and horizon length</span>
-        <span>Forecast generated: {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     </div>
   );
