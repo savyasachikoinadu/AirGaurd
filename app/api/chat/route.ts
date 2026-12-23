@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         .map((f) => `${f.label}: AQI ${f.aqi} (${f.aqiCategory})`)
         .join(', ');
       const systemPrompt = [
-        `You are AirGuard AI, a concise, helpful air-quality assistant for ${city}${ctx.country ? `, ${ctx.country}` : ''}.`,
+        `You are NextAir AI, a concise, helpful air-quality assistant for ${city}${ctx.country ? `, ${ctx.country}` : ''}.`,
         `Current conditions: AQI ${aqi} (${category}), dominant pollutant ${dominant}.`,
         ctx.pollutants
           ? `Pollutants: PM2.5 ${ctx.pollutants.pm25} µg/m³, PM10 ${ctx.pollutants.pm10} µg/m³, NO2 ${ctx.pollutants.no2} µg/m³, O3 ${ctx.pollutants.o3} µg/m³, SO2 ${ctx.pollutants.so2} µg/m³, CO ${ctx.pollutants.co} mg/m³.`
@@ -95,7 +95,7 @@ function buildDeterministicReply(question: string, ctx: ChatContext): string {
     : null;
 
   if (/\b(hello|hi|hey|good morning|good afternoon|good evening)\b/.test(q)) {
-    return `Hi! I'm AirGuard AI. Right now in ${city}, AQI is ${aqi} (${category}), led by ${dominant}. Ask me about outdoor safety, the 24-hour forecast, pollutants, or health precautions.`;
+    return `Hi! I'm NextAir AI. Right now in ${city}, AQI is ${aqi} (${category}), led by ${dominant}. Ask me about outdoor safety, the 24-hour forecast, pollutants, or health precautions.`;
   }
 
   if (/best\s+(?:outdoor\s+)?(time|window|hour)|cleanest\s+(time|window|hour)|when.*(outside|outdoor|walk|run|jog|exercise|sport)/.test(q)) {
@@ -157,7 +157,7 @@ function buildDeterministicReply(question: string, ctx: ChatContext): string {
   }
 
   if (/aqi|cpcb|what is airguard|how.*work|about/.test(q)) {
-    return `AI AirGuard monitors live weather and pollutant levels using India's 6-category CPCB AQI standard (0–50 Good up to 401+ Severe) and forecasts 24-hour trends and hotspots. ${city} is currently at AQI ${aqi} (${category}).`;
+    return `AI NextAir monitors live weather and pollutant levels using India's 6-category CPCB AQI standard (0–50 Good up to 401+ Severe) and forecasts 24-hour trends and hotspots. ${city} is currently at AQI ${aqi} (${category}).`;
   }
 
   return `In ${city}, AQI is currently ${aqi} (${category}), led by ${dominant}.${bestPoint ? ` The cleanest forecasted window is ${bestPoint.label} (est. AQI ${bestPoint.aqi}).` : ''} You can ask me about outdoor safety, the 24-hour forecast, pollutants, or respiratory tips.`;

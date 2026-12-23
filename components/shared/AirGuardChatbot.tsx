@@ -52,7 +52,7 @@ export function AirGuardChatbot({
         {
           id: 'welcome',
           role: 'assistant',
-          text: `Hi! I'm AirGuard AI. ${location.city} is currently at AQI ${currentAqi} (${currentCat}). Ask me anything about outdoor safety, forecast trends, or pollutants.`,
+          text: `Hi! I'm NextAir AI. ${location.city} is currently at AQI ${currentAqi} (${currentCat}). Ask me anything about outdoor safety, forecast trends, or pollutants.`,
         },
       ];
     });
@@ -131,7 +131,7 @@ export function AirGuardChatbot({
       {/* Chat popover */}
       {open && (
         <section
-          aria-label="AirGuard AI Assistant"
+          aria-label="NextAir AI Assistant"
           className="w-[calc(100vw-24px)] max-w-[380px] h-[min(70vh,480px)] rounded-2xl glass-card flex flex-col overflow-hidden shadow-2xl animate-liquid-panel"
         >
           {/* Header */}
@@ -142,7 +142,7 @@ export function AirGuardChatbot({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h4 className="font-display text-sm font-bold text-slate-900 truncate">AirGuard AI</h4>
+                  <h4 className="font-display text-sm font-bold text-slate-900 truncate">NextAir AI</h4>
                   <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
                     <Sparkles className="h-2.5 w-2.5" />
                     Live
@@ -220,7 +220,7 @@ export function AirGuardChatbot({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Ask about ${location.city} air...`}
-              aria-label="Ask AirGuard AI"
+              aria-label="Ask NextAir AI"
               className="flex-1 rounded-xl glass-subcard px-3 py-2 text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
             />
             <button
@@ -239,7 +239,7 @@ export function AirGuardChatbot({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'Close AirGuard AI Assistant' : 'Open AirGuard AI Assistant'}
+        aria-label={open ? 'Close NextAir AI Assistant' : 'Open NextAir AI Assistant'}
         aria-expanded={open}
         className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 via-cyan-500 to-emerald-500 text-white shadow-[0_10px_28px_rgba(14,165,233,0.42)] ring-2 ring-white/80 hover:scale-105 active:scale-95 transition-all duration-200"
       >

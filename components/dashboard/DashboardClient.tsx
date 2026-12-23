@@ -544,7 +544,7 @@ export function DashboardClient() {
                   <Shield className="w-5 h-5 text-sky-600" />
                 </div>
                 <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
-                  AI AirGuard
+                  AI NextAir
                 </span>
               </div>
               <span className="hidden xl:inline text-xs font-medium text-slate-500 truncate">
@@ -863,7 +863,7 @@ export function DashboardClient() {
 
             {/* Footer */}
             <footer className="pt-5 pb-4 text-center text-xs text-slate-500 border-t border-slate-200/70">
-              AI AirGuard · {isLive ? 'Live Monitoring' : 'Demo Simulation'} · CPCB AQI Standard · {selectedLocation.city}, {selectedLocation.country}
+              AI NextAir · {isLive ? 'Live Monitoring' : 'Demo Simulation'} · CPCB AQI Standard · {selectedLocation.city}, {selectedLocation.country}
             </footer>
           </div>
         )}
