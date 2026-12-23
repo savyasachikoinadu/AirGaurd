@@ -7,7 +7,7 @@ export function AboutPanel() {
     <div className="rounded-2xl glass-card p-4 sm:p-5 animate-fade-in h-full">
       <div className="flex items-center gap-2 mb-4">
         <Info className="w-4 h-4 text-sky-600" />
-        <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">About AI AirGuard</h3>
+        <h3 className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-slate-800">About AI NextAir</h3>
       </div>
 
       <div className="space-y-3 text-xs sm:text-[13px] text-slate-600 leading-relaxed">

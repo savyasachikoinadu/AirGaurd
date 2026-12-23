@@ -58,7 +58,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
   return (
     <div
       role="status"
-      aria-label="Loading AI AirGuard"
+      aria-label="Loading AI NextAir"
       className={`fixed inset-0 z-[2000] flex items-center justify-center overflow-hidden px-4 transition-all duration-500 ease-out ${
         exiting ? 'opacity-0 scale-[1.03] pointer-events-none' : 'opacity-100 scale-100'
       }`}
@@ -130,7 +130,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
 
         {/* Title */}
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-          AI AirGuard
+          AI NextAir
         </h1>
         <p className="mt-1.5 text-xs sm:text-[13px] font-medium text-slate-500">
           Air Quality Prediction &amp; Early Warning

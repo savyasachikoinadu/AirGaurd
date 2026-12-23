@@ -1,14 +1,14 @@
-# 🌍 AirGuard — AI-Powered Air Quality Intelligence
+# 🌍 NextAir — AI-Powered Air Quality Intelligence
 
 > **From measuring pollution to predicting it — and knowing what to do next.**
 
-AirGuard is an AI-powered air quality intelligence platform designed to transform real-time environmental data into **actionable, location-aware health and pollution insights**.
+NextAir is an AI-powered air quality intelligence platform designed to transform real-time environmental data into **actionable, location-aware health and pollution insights**.
 
-Instead of simply displaying an AQI number, AirGuard answers three critical questions:
+Instead of simply displaying an AQI number, NextAir answers three critical questions:
 
 **What is the air quality now? → What is likely to happen next? → What should people do about it?**
 
-## 🚀 What Makes AirGuard Different?
+## 🚀 What Makes NextAir Different?
 
 - 📡 **Real-Time Air Quality** — Integrates live monitoring data from OpenAQ.
 - 🌦️ **Weather Intelligence** — Uses Open-Meteo weather and air-quality data.
@@ -29,7 +29,7 @@ OpenAQ + Open-Meteo
         ↓
 CPCB AQI Engine
         ↓
-AirGuard Forecast & Risk Engine
+NextAir Forecast & Risk Engine
         ↓
 Hotspot + Trend Detection
         ↓
